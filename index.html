@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>消消乐</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body {
+  height: 100%;
+  overflow: hidden;
+}
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+.game-container {
+  background: rgba(255,255,255,0.95);
+  border-radius: 24px;
+  padding: 20px;
+  box-shadow: 0 12px 40px rgba(0,0,0,0.2);
+  max-width: 460px;
+  width: calc(100% - 24px);
+}
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.score-area {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #f0f2f5;
+  border-radius: 14px;
+  padding: 8px 16px;
+}
+.score-icon {
+  font-size: 22px;
+  line-height: 1;
+}
+.score-label {
+  font-size: 14px;
+  color: #888;
+  font-weight: 500;
+}
+.score-value {
+  font-size: 22px;
+  font-weight: 700;
+  color: #333;
+  min-width: 40px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.refresh-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  color: #fff;
+  border: none;
+  border-radius: 14px;
+  padding: 10px 18px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s, box-shadow 0.12s;
+  box-shadow: 0 4px 12px rgba(102,126,234,0.4);
+}
+.refresh-btn:active {
+  transform: scale(0.93);
+}
+.board-wrapper {
+  position: relative;
+  aspect-ratio: 1;
+  width: 100%;
+}
+.board {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 4px;
+  background: #e8ecf1;
+  border-radius: 16px;
+}
+.cell {
+  position: relative;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: transform 0.1s;
+  will-change: transform, opacity;
+}
+.cell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background: linear-gradient(135deg, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0) 50%, rgba(0,0,0,0.06) 100%);
+  pointer-events: none;
+}
+.cell:active {
+  transform: scale(0.92);
+}
+ .cell.t0 { background: #FF6B6B url(block0.jpg) center/cover no-repeat; }
+ .cell.t1 { background: #4A90D9 url(block1.jpg) center/cover no-repeat; }
+ .cell.t2 { background: #2ECC71 url(block2.jpg) center/cover no-repeat; }
+ .cell.t3 { background: #F39C12 url(block3.jpg) center/cover no-repeat; }
+.cell.selected {
+  box-shadow: 0 0 0 3px #fff, 0 0 0 5px #667eea;
+  z-index: 2;
+  transform: scale(1.05);
+}
+.cell.eliminating {
+  animation: eliminate 0.28s ease-out forwards;
+  pointer-events: none;
+}
+.cell.dropping {
+  animation: dropIn 0.22s ease-out;
+}
+.cell.filling {
+  animation: popIn 0.25s ease-out;
+}
+.cell.invalid-swap {
+  animation: shake 0.3s ease-out;
+}
+@keyframes eliminate {
+  0% { transform: scale(1); opacity: 1; }
+  40% { transform: scale(1.25); opacity: 0.7; }
+  100% { transform: scale(0); opacity: 0; }
+}
+@keyframes dropIn {
+  0% { transform: translateY(-60px); opacity: 0.5; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+@keyframes popIn {
+  0% { transform: scale(0); }
+  60% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  50% { transform: translateX(6px); }
+  75% { transform: translateX(-4px); }
+}
+.victory-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.55);
+  justify-content: center;
+  align-items: center;
+  z-index: 100;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.victory-overlay.active {
+  display: flex;
+}
+.victory-box {
+  background: #fff;
+  border-radius: 28px;
+  padding: 44px 40px 36px;
+  text-align: center;
+  max-width: 340px;
+  width: 80%;
+  box-shadow: 0 16px 48px rgba(0,0,0,0.3);
+  animation: victoryPop 0.5s ease-out;
+}
+@keyframes victoryPop {
+  0% { transform: scale(0.4) translateY(40px); opacity: 0; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+.victory-emoji {
+  font-size: 56px;
+  margin-bottom: 8px;
+}
+.victory-box h1 {
+  font-size: 30px;
+  color: #f39c12;
+  margin-bottom: 6px;
+  letter-spacing: 2px;
+}
+.victory-box p {
+  font-size: 15px;
+  color: #888;
+  margin-bottom: 20px;
+}
+.victory-box .play-again-btn {
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  border: none;
+  border-radius: 14px;
+  padding: 12px 36px;
+  font-size: 17px;
+  font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+  transition: transform 0.12s;
+  box-shadow: 0 4px 14px rgba(102,126,234,0.4);
+}
+.victory-box .play-again-btn:active {
+  transform: scale(0.94);
+}
+@media (max-width: 420px) {
+  .game-container { padding: 12px; border-radius: 18px; }
+  .board { gap: 3px; padding: 3px; border-radius: 12px; }
+  .cell { border-radius: 5px; }
+  .header { margin-bottom: 10px; }
+  .score-area { padding: 6px 12px; }
+  .score-value { font-size: 18px; min-width: 32px; }
+  .score-icon { font-size: 18px; }
+  .score-label { font-size: 12px; }
+  .refresh-btn { padding: 8px 14px; font-size: 13px; gap: 4px; border-radius: 12px; }
+  .victory-box { padding: 32px 24px 28px; }
+  .victory-emoji { font-size: 44px; }
+  .victory-box h1 { font-size: 24px; }
+}
+@media (max-height: 600px) {
+  .game-container { padding: 10px; }
+  .header { margin-bottom: 8px; }
+  .board { gap: 2px; padding: 2px; }
+  .score-area { padding: 4px 10px; }
+  .score-value { font-size: 16px; }
+  .refresh-btn { padding: 6px 12px; font-size: 12px; }
+}
+</style>
+</head>
+<body>
+
+<div class="game-container" id="app">
+  <div class="header">
+    <div class="score-area">
+      <span class="score-icon">⭐</span>
+      <span class="score-label">分数</span>
+      <span class="score-value" id="scoreValue">0</span>
+    </div>
+    <button class="refresh-btn" id="refreshBtn">🔄 刷新</button>
+  </div>
+  <div class="board-wrapper">
+    <div class="board" id="board"></div>
+  </div>
+</div>
+
+<div class="victory-overlay" id="victoryOverlay">
+  <div class="victory-box">
+    <div class="victory-emoji">🎉</div>
+    <h1>你胜利了！</h1>
+    <p>恭喜达到 622 分</p>
+    <button class="play-again-btn" id="playAgainBtn">🔄 再来一局</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  const ROWS = 8;
+  const COLS = 8;
+  const NUM_TYPES = 4;
+  const WIN_SCORE = 622;
+  const SWIPE_THRESHOLD = 12;
+  const ANIM_MS = 250;
+
+  const boardEl = document.getElementById('board');
+  const scoreEl = document.getElementById('scoreValue');
+  const refreshBtn = document.getElementById('refreshBtn');
+  const victoryOverlay = document.getElementById('victoryOverlay');
+  const playAgainBtn = document.getElementById('playAgainBtn');
+
+  let board = [];
+  let score = 0;
+  let isAnimating = false;
+  let victoryReached = false;
+
+  let dragStartR = -1;
+  let dragStartC = -1;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let isDragging = false;
+  let pointerId = -1;
+
+  // ─── Board Generation ────────────────────────────────────────
+
+  function generateBoard() {
+    const b = [];
+    for (let r = 0; r < ROWS; r++) {
+      b[r] = [];
+      for (let c = 0; c < COLS; c++) {
+        let type;
+        do {
+          type = Math.floor(Math.random() * NUM_TYPES);
+        } while (
+          (c >= 2 && b[r][c-1] === type && b[r][c-2] === type) ||
+          (r >= 2 && b[r-1][c] === type && b[r-2][c] === type)
+        );
+        b[r][c] = type;
+      }
+    }
+    return b;
+  }
+
+  // ─── Rendering ──────────────────────────────────────────────
+
+  function renderBoard() {
+    boardEl.innerHTML = '';
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell t' + board[r][c];
+        cell.dataset.r = r;
+        cell.dataset.c = c;
+        boardEl.appendChild(cell);
+      }
+    }
+  }
+
+  function updateScore() {
+    scoreEl.textContent = score;
+    if (score >= WIN_SCORE && !victoryReached) {
+      victoryReached = true;
+      showVictory();
+    }
+  }
+
+  function showVictory() {
+    victoryOverlay.classList.add('active');
+  }
+
+  function hideVictory() {
+    victoryOverlay.classList.remove('active');
+  }
+
+  // ─── Match Finding ──────────────────────────────────────────
+
+  function findMatches() {
+    const matched = new Set();
+
+    // Horizontal scan
+    for (let r = 0; r < ROWS; r++) {
+      let runStart = 0;
+      for (let c = 1; c <= COLS; c++) {
+        if (c < COLS && board[r][c] === board[r][runStart]) continue;
+        const runLen = c - runStart;
+        if (runLen >= 3) {
+          for (let k = runStart; k < c; k++) {
+            matched.add(r * COLS + k);
+          }
+        }
+        runStart = c;
+      }
+    }
+
+    // Vertical scan
+    for (let c = 0; c < COLS; c++) {
+      let runStart = 0;
+      for (let r = 1; r <= ROWS; r++) {
+        if (r < ROWS && board[r][c] === board[runStart][c]) continue;
+        const runLen = r - runStart;
+        if (runLen >= 3) {
+          for (let k = runStart; k < r; k++) {
+            matched.add(k * COLS + c);
+          }
+        }
+        runStart = r;
+      }
+    }
+
+    return [...matched];
+  }
+
+  function markerMatches(matched) {
+    const cells = boardEl.children;
+    for (const idx of matched) {
+      if (cells[idx]) cells[idx].classList.add('eliminating');
+    }
+  }
+
+  function applyGravity() {
+    for (let c = 0; c < COLS; c++) {
+      let writeRow = ROWS - 1;
+      for (let r = ROWS - 1; r >= 0; r--) {
+        if (board[r][c] !== -1) {
+          board[writeRow][c] = board[r][c];
+          if (writeRow !== r) board[r][c] = -1;
+          writeRow--;
+        }
+      }
+      // Fill remainder from top
+      for (let r = writeRow; r >= 0; r--) {
+        board[r][c] = -1;
+      }
+    }
+  }
+
+  function fillEmpty() {
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (board[r][c] === -1) {
+          let type;
+          do {
+            type = Math.floor(Math.random() * NUM_TYPES);
+          } while (
+            (c >= 2 && board[r][c-1] === type && board[r][c-2] === type) ||
+            (r >= 2 && board[r-1][c] === type && board[r-2][c] === type)
+          );
+          board[r][c] = type;
+        }
+      }
+    }
+  }
+
+  // ─── Render helpers with animation classes ──────────────────
+
+  function renderBoardMarked(eliminatingSet, dropIndices, fillIndices) {
+    boardEl.innerHTML = '';
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const cell = document.createElement('div');
+        const type = board[r][c];
+        const idx = r * COLS + c;
+        const classes = ['cell'];
+        if (type >= 0) classes.push('t' + type);
+        if (eliminatingSet && eliminatingSet.has(idx)) classes.push('eliminating');
+        if (dropIndices && dropIndices.has(idx)) classes.push('dropping');
+        if (fillIndices && fillIndices.has(idx)) classes.push('filling');
+        cell.className = classes.join(' ');
+        cell.dataset.r = r;
+        cell.dataset.c = c;
+        boardEl.appendChild(cell);
+      }
+    }
+  }
+
+  function delay(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  // ─── Main Process Loop ──────────────────────────────────────
+
+  async function processBoard() {
+    isAnimating = true;
+
+    while (true) {
+      const matched = findMatches();
+      if (matched.length === 0) break;
+
+      // Score (5 points per block)
+      score += matched.length * 5;
+      updateScore();
+
+      // Show elimination animation
+      const elimSet = new Set(matched);
+      renderBoardMarked(elimSet, null, null);
+      await delay(ANIM_MS);
+
+      // Remove matched
+      for (const idx of matched) {
+        const r = Math.floor(idx / COLS);
+        const c = idx % COLS;
+        board[r][c] = -1;
+      }
+
+      // Gravity
+      const beforeGravity = board.map(row => [...row]);
+      applyGravity();
+      const dropSet = new Set();
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (board[r][c] !== -1 && beforeGravity[r][c] === -1) {
+            dropSet.add(r * COLS + c);
+          }
+        }
+      }
+
+      // Fill
+      fillEmpty();
+      const fillSet = new Set();
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (board[r][c] !== -1 && beforeGravity[r][c] === -1 && !dropSet.has(r * COLS + c)) {
+            fillSet.add(r * COLS + c);
+          }
+        }
+      }
+
+      renderBoardMarked(null, dropSet.size > 0 ? dropSet : null, fillSet.size > 0 ? fillSet : null);
+
+      if (dropSet.size > 0 || fillSet.size > 0) {
+        await delay(ANIM_MS);
+      }
+    }
+
+    // Final clean render
+    renderBoard();
+    isAnimating = false;
+
+    // Check if any valid moves exist
+    if (!victoryReached && !hasValidMoves()) {
+      await delay(400);
+      shuffleBoard();
+    }
+  }
+
+  // ─── Valid Move Detection ───────────────────────────────────
+
+  function hasValidMoves() {
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        // Try swap right
+        if (c + 1 < COLS) {
+          swap(r, c, r, c + 1);
+          if (findMatches().length > 0) { swap(r, c, r, c + 1); return true; }
+          swap(r, c, r, c + 1);
+        }
+        // Try swap down
+        if (r + 1 < ROWS) {
+          swap(r, c, r + 1, c);
+          if (findMatches().length > 0) { swap(r, c, r + 1, c); return true; }
+          swap(r, c, r + 1, c);
+        }
+      }
+    }
+    return false;
+  }
+
+  function swap(r1, c1, r2, c2) {
+    const tmp = board[r1][c1];
+    board[r1][c1] = board[r2][c2];
+    board[r2][c2] = tmp;
+  }
+
+  function shuffleBoard() {
+    // Simple reshuffle: regenerate the board
+    board = generateBoard();
+    renderBoard();
+  }
+
+  // ─── Swipe to Swap ──────────────────────────────────────────
+
+  async function trySwap(r1, c1, r2, c2) {
+    if (isAnimating || victoryReached) return;
+
+    swap(r1, c1, r2, c2);
+
+    // Check if this swap creates matches
+    const matched = findMatches();
+    if (matched.length === 0) {
+      // No match — swap back with shake
+      swap(r1, c1, r2, c2);
+      renderBoard();
+      const idx = r1 * COLS + c1;
+      const cell = boardEl.children[idx];
+      if (cell) {
+        cell.classList.add('invalid-swap');
+        setTimeout(() => cell.classList.remove('invalid-swap'), 300);
+      }
+      return;
+    }
+
+    // Valid swap — process chains
+    renderBoard();
+    await processBoard();
+  }
+
+  // ─── Pointer / Touch Events ─────────────────────────────────
+
+  boardEl.addEventListener('pointerdown', (e) => {
+    if (isAnimating || victoryReached) return;
+    const cell = e.target.closest('.cell');
+    if (!cell) return;
+    const r = parseInt(cell.dataset.r);
+    const c = parseInt(cell.dataset.c);
+    if (isNaN(r) || isNaN(c)) return;
+
+    dragStartR = r;
+    dragStartC = c;
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+    isDragging = true;
+    pointerId = e.pointerId;
+    cell.setPointerCapture(e.pointerId);
+  });
+
+  boardEl.addEventListener('pointermove', (e) => {
+    if (!isDragging) return;
+    e.preventDefault();
+  });
+
+  boardEl.addEventListener('pointerup', (e) => {
+    if (!isDragging) return;
+    isDragging = false;
+
+    if (isAnimating || victoryReached) return;
+
+    const dx = e.clientX - dragStartX;
+    const dy = e.clientY - dragStartY;
+    const absDx = Math.abs(dx);
+    const absDy = Math.abs(dy);
+
+    if (absDx < SWIPE_THRESHOLD && absDy < SWIPE_THRESHOLD) return;
+
+    let dr = 0, dc = 0;
+    if (absDx > absDy) {
+      dc = dx > 0 ? 1 : -1;
+    } else {
+      dr = dy > 0 ? 1 : -1;
+    }
+
+    const nr = dragStartR + dr;
+    const nc = dragStartC + dc;
+
+    if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) return;
+
+    trySwap(dragStartR, dragStartC, nr, nc);
+  });
+
+  boardEl.addEventListener('pointercancel', () => {
+    isDragging = false;
+  });
+
+  // ─── Refresh ────────────────────────────────────────────────
+
+  function refreshGame() {
+    if (isAnimating) return;
+    victoryReached = false;
+    hideVictory();
+    score = 0;
+    updateScore();
+    board = generateBoard();
+    renderBoard();
+  }
+
+  refreshBtn.addEventListener('click', refreshGame);
+  playAgainBtn.addEventListener('click', refreshGame);
+
+  // ─── Init ───────────────────────────────────────────────────
+
+  function init() {
+    board = generateBoard();
+    renderBoard();
+    updateScore();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
